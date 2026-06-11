@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airbnb Rate Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f4f5f7; --card:#fff; --accent:#FF5A5F; --accent2:#0077B6;
+  --text:#1a1a1a; --sub:#777; --border:#e2e4e9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);padding:24px;font-size:14px}
+h1{font-size:1.5rem;font-weight:700}
+.tagline{color:var(--sub);font-size:.82rem;margin:3px 0 24px}
+
+/* Filter bar */
+.filter-bar{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-bottom:24px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.filter-group{display:flex;flex-direction:column;gap:4px}
+.filter-group label{font-size:.72rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.4px}
+.filter-group input,.filter-group select{border:1px solid var(--border);border-radius:8px;padding:7px 11px;font-size:.85rem;color:var(--text);background:#fff;outline:none;transition:border .15s}
+.filter-group input:focus,.filter-group select:focus{border-color:var(--accent)}
+.filter-group input[type="text"]{min-width:200px}
+.filter-group input[type="date"]{min-width:140px}
+.filter-group select{min-width:120px;cursor:pointer}
+.filter-btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 18px;font-size:.85rem;font-weight:600;cursor:pointer;align-self:flex-end;transition:opacity .15s}
+.filter-btn:hover{opacity:.88}
+.filter-reset{background:none;border:1px solid var(--border);border-radius:8px;padding:7px 14px;font-size:.82rem;color:var(--sub);cursor:pointer;align-self:flex-end}
+.filter-reset:hover{border-color:#aaa;color:var(--text)}
+.result-count{font-size:.8rem;color:var(--sub);align-self:flex-end;padding-bottom:2px}
+
+/* Summary */
+.summary-bar{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:24px}
+.stat-box{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 18px}
+.stat-box .val{font-size:1.45rem;font-weight:700;color:var(--accent)}
+.stat-box .lbl{font-size:.73rem;color:var(--sub);margin-top:3px}
+
+/* Sections */
+.section{margin-top:32px}
+.section-title{font-size:1rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;border-left:4px solid var(--accent);padding-left:10px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.card h3{font-size:.78rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px}
+.big-val{font-size:1.7rem;font-weight:700;color:var(--accent)}
+.stat{display:flex;justify-content:space-between;margin-top:6px;font-size:.82rem;color:var(--sub)}
+.stat b{color:var(--text);font-weight:600}
+
+/* Pills */
+.pill{display:inline-flex;align-items:center;gap:3px;border-radius:20px;padding:2px 8px;font-size:.71rem;font-weight:600;margin:2px 2px 2px 0;white-space:nowrap}
+.p-super{background:#fff0f0;color:#c0392b}
+.p-top{background:#f5ecff;color:#7b2fa8}
+.p-fav{background:#fff8e6;color:#c27a00}
+.p-none{background:#f0f0f0;color:#999}
+
+/* Charts */
+.chart-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+.chart-box h4{font-size:.78rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.4px;margin-bottom:12px}
+
+/* Tables */
+.table-wrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:24px}
+table{width:100%;border-collapse:collapse;font-size:.82rem}
+thead tr{background:#f8f9fb}
+th{text-align:left;padding:9px 13px;font-size:.72rem;color:var(--sub);font-weight:700;border-bottom:2px solid var(--border);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+td{padding:8px 13px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafbfc}
+a{color:var(--accent);text-decoration:none;font-weight:500}
+a:hover{text-decoration:underline}
+.dist{color:var(--sub);font-size:.78rem}
+.stars{color:#f39c12}
+.beds-badge{background:#eef6ff;color:#1a6fad;border-radius:6px;padding:2px 7px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.no-results{color:var(--sub);font-style:italic;padding:20px 14px;font-size:.85rem}
+.run-at{color:var(--sub);font-size:.76rem;margin-top:36px;text-align:center}
+.view-link{font-size:.78rem;white-space:nowrap}
+</style>
+</head>
+<body>
+
+<h1>&#127968; Airbnb Rate Tracker</h1>
+<p class="tagline">Personal compset dashboard &mdash; re-run <code>airbnb_tracker.py</code> to refresh data</p>
+
+<!-- Filter bar -->
+<div class="filter-bar">
+  <div class="filter-group">
+    <label>Search listings</label>
+    <input type="text" id="fSearch" placeholder="Name, type, location...">
+  </div>
+  <div class="filter-group">
+    <label>Check-in</label>
+    <input type="date" id="fCheckin">
+  </div>
+  <div class="filter-group">
+    <label>Check-out</label>
+    <input type="date" id="fCheckout">
+  </div>
+  <div class="filter-group">
+    <label>Bedrooms</label>
+    <select id="fBR">
+      <option value="">Any</option>
+      <option value="0">Studio</option>
+      <option value="1">1 BR</option>
+      <option value="2">2 BR</option>
+      <option value="3">3 BR</option>
+      <option value="4">4+ BR</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Badge</label>
+    <select id="fBadge">
+      <option value="">All</option>
+      <option value="superhost">Superhost</option>
+      <option value="guest_fav">Guest Favorite</option>
+      <option value="top_fav">Top Guest Fav</option>
+    </select>
+  </div>
+  <button class="filter-btn" onclick="applyFilters()">Apply</button>
+  <button class="filter-reset" onclick="resetFilters()">Reset</button>
+  <span class="result-count" id="resultCount"></span>
+</div>
+
+<div id="summaryBar"></div>
+<div id="app"></div>
+<p class="run-at" id="runAt"></p>
+
+<script>
+const RAW = {"run_at": "2026-06-06T15:48:51.396659", "currency": "USD", "street_searches": [{"label": "My listing comps", "address": "44 Bar Street, Scarborough, North Yorkshire, United Kingdom", "anchor_lat": 54.2817778, "anchor_lng": -0.3998425, "radius_miles": 0.5, "checkin": "2026-07-01", "checkout": "2026-07-08", "count": 18, "avg_price": 229.66, "median_price": 217.26, "min_price": 69.27, "max_price": 569.06, "listings": [{"id": "1043627540816006219", "name": "Scarborough Beach House - Cinema Room - Near Sea", "lat": 54.2814, "lng": -0.3993, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.56, "reviews": 25, "per_night": 313.31, "total": 1738.0, "bedrooms": 6, "bathrooms": 1.0, "property_type": "Home", "url": "https://www.airbnb.com/rooms/1043627540816006219", "dist_miles": 0.03}, {"id": "1691401700702443379", "name": "Albemarle Chambers | Central Retreat | Lift | Slee", "lat": 54.28188, "lng": -0.40361, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": null, "reviews": null, "per_night": 217.26, "total": 1217.0, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1691401700702443379", "dist_miles": 0.15}, {"id": "1081216261683499335", "name": "Grace's Loft | Near Beach | WiFi | Sleeps 3", "lat": 54.2815, "lng": -0.4051, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.9, "reviews": 10, "per_night": 183.72, "total": 1014.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1081216261683499335", "dist_miles": 0.21}, {"id": "1688501833581480484", "name": "3 bedroom Georgian townhouse central Scarborough", "lat": 54.2842, "lng": -0.4031, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": null, "reviews": null, "per_night": 226.22, "total": 1321.0, "bedrooms": 3, "bathrooms": 1.5, "property_type": "Home", "url": "https://www.airbnb.com/rooms/1688501833581480484", "dist_miles": 0.21}, {"id": "1286745445091743111", "name": "Castle View - 4 bed house Central Scarborough", "lat": 54.2838, "lng": -0.4042, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.83, "reviews": 18, "per_night": 202.78, "total": 1420.0, "bedrooms": 4, "bathrooms": 1.0, "property_type": "Home", "url": "https://www.airbnb.com/rooms/1286745445091743111", "dist_miles": 0.22}, {"id": "48130082", "name": "Top Floor - Sea & Castle Views & Parking Space!", "lat": 54.2841, "lng": -0.395, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.79, "reviews": 314, "per_night": 216.11, "total": 1513.0, "bedrooms": 2, "bathrooms": 2.0, "property_type": "Home", "url": "https://www.airbnb.com/rooms/48130082", "dist_miles": 0.25}, {"id": "1699989420695197947", "name": "Old town with castle views, incl breakfast", "lat": 54.28560027089614, "lng": -0.4003076708140648, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": null, "reviews": null, "per_night": 69.27, "total": 438.0, "bedrooms": 1, "bathrooms": 1.5, "property_type": "Place to stay", "url": "https://www.airbnb.com/rooms/1699989420695197947", "dist_miles": 0.26}, {"id": "822640597138468227", "name": "The Bolt Hole", "lat": 54.2855, "lng": -0.401, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.13, "reviews": 8, "per_night": 102.72, "total": null, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Cottage", "url": "https://www.airbnb.com/rooms/822640597138468227", "dist_miles": 0.26}, {"id": "1100154217989096887", "name": "Waimea Apartment 3 Best Sea View Best Location", "lat": 54.2846, "lng": -0.39538, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.73, "reviews": 41, "per_night": 225.55, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1100154217989096887", "dist_miles": 0.27}, {"id": "1032581635345993588", "name": "Old Town Luxury, By The Sea - 3 en suite bedrooms.", "lat": 54.2842, "lng": -0.3942, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.95, "reviews": 66, "per_night": 389.92, "total": 2457.0, "bedrooms": 3, "bathrooms": 3.0, "property_type": "Home", "url": "https://www.airbnb.com/rooms/1032581635345993588", "dist_miles": 0.28}, {"id": "40522066", "name": "2 Bed in Scarborough (oc-s027)", "lat": 54.28387, "lng": -0.39299, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.33, "reviews": 3, "per_night": 127.5, "total": null, "bedrooms": 3, "bathrooms": 2.0, "property_type": "Cottage", "url": "https://www.airbnb.com/rooms/40522066", "dist_miles": 0.31}, {"id": "44033850", "name": "200 year old large townhouse with sea views", "lat": 54.28599, "lng": -0.39469, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.84, "reviews": 186, "per_night": 273.9, "total": 1645.0, "bedrooms": 5, "bathrooms": 1.5, "property_type": "Home", "url": "https://www.airbnb.com/rooms/44033850", "dist_miles": 0.36}, {"id": "1557268822466679714", "name": "Denelea Studio 1 - UK49952", "lat": 54.287, "lng": -0.3965, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": null, "reviews": null, "per_night": 110.73, "total": null, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1557268822466679714", "dist_miles": 0.38}, {"id": "646210041189281439", "name": "3 Bed in Scarborough (oc-s113)", "lat": 54.2869, "lng": -0.39536, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 5.0, "reviews": 7, "per_night": 192.29, "total": null, "bedrooms": 4, "bathrooms": 2.0, "property_type": "Cottage", "url": "https://www.airbnb.com/rooms/646210041189281439", "dist_miles": 0.4}, {"id": "1678931968266643115", "name": "Emerald Terrace with Hot Tub", "lat": 54.28729, "lng": -0.4061, "superhost": true, "guest_fav": false, "top_fav": false, "badge_types": ["SUPERHOST"], "rating": null, "reviews": null, "per_night": 569.06, "total": null, "bedrooms": 5, "bathrooms": 3.0, "property_type": "Home", "url": "https://www.airbnb.com/rooms/1678931968266643115", "dist_miles": 0.46}, {"id": "699678498318616327", "name": "Modern North Bay Apartment: Sea Glimpses & Views", "lat": 54.2889, "lng": -0.40246, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.88, "reviews": 24, "per_night": 218.02, "total": 1316.0, "bedrooms": 3, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/699678498318616327", "dist_miles": 0.5}, {"id": "53112091", "name": "Seaview Holiday Apartment North Bay Scarborough", "lat": 54.2889, "lng": -0.4035, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.95, "reviews": 58, "per_night": 284.92, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/53112091", "dist_miles": 0.51}, {"id": "1674101565117559701", "name": "North Bay Penthouse", "lat": 54.289, "lng": -0.4036, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 5.0, "reviews": 3, "per_night": 210.59, "total": null, "bedrooms": 3, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/1674101565117559701", "dist_miles": 0.52}]}], "market_searches": [{"label": "Miami Beach \u2014 Summer", "location": "Miami Beach, FL", "checkin": "2026-07-01", "checkout": "2026-07-08", "count": 18, "avg_price": 242.36, "median_price": 255.71, "min_price": 129.73, "max_price": 395.01, "listings": [{"id": "43911140", "name": "Luxury Guayabita\u2019s House", "lat": 25.76929, "lng": -80.26016, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.89, "reviews": 164, "per_night": 129.73, "total": 833.0, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Home", "url": "https://www.airbnb.com/rooms/43911140"}, {"id": "1412328118798170307", "name": "NEW 1BR in Miami Beach, Walk to Beach, Resort", "lat": 25.8568, "lng": -80.1236, "superhost": true, "guest_fav": false, "top_fav": false, "badge_types": ["SUPERHOST"], "rating": 4.79, "reviews": 424, "per_night": 225.27, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/1412328118798170307"}, {"id": "1284220467476652781", "name": "COZY & CHIC Suite 1 BDR/1BTH", "lat": 25.7779, "lng": -80.1326, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.93, "reviews": 45, "per_night": 211.29, "total": 1343.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1284220467476652781"}, {"id": "43079463", "name": "Stunning Studio in  Miami Beach: WiFi &pool", "lat": 25.7818, "lng": -80.1428, "superhost": true, "guest_fav": false, "top_fav": false, "badge_types": ["SUPERHOST"], "rating": 4.84, "reviews": 131, "per_night": 222.74, "total": 1295.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/43079463"}, {"id": "1098579725439708367", "name": "Pink Sunset Beach on Collins Ave", "lat": 25.80339, "lng": -80.12671, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.85, "reviews": 81, "per_night": 309.43, "total": null, "bedrooms": 2, "bathrooms": 2.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1098579725439708367"}, {"id": "2566580", "name": "B-Chic Historic Home | Walk to Beach| Free Parking", "lat": 25.78556, "lng": -80.13473, "superhost": false, "guest_fav": false, "top_fav": true, "badge_types": ["TOP_X_GUEST_FAVORITE"], "rating": 4.91, "reviews": 186, "per_night": 309.66, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/2566580"}, {"id": "54052474", "name": "NEW Bright Studio near beach and Convention Center", "lat": 25.79694, "lng": -80.13223, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.79, "reviews": 168, "per_night": 163.36, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/54052474"}, {"id": "1633697834488121257", "name": "South Beach Design Loft \u00b7 King Bed, Steps to Ocean", "lat": 25.798, "lng": -80.1318, "superhost": false, "guest_fav": false, "top_fav": true, "badge_types": ["TOP_X_GUEST_FAVORITE"], "rating": 4.94, "reviews": 16, "per_night": 255.71, "total": null, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1633697834488121257"}, {"id": "591291347408884409", "name": "Perfect Location! | Beach \ud83c\udfd6 | Espa\u00f1ola | Lincoln", "lat": 25.788, "lng": -80.132, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.93, "reviews": 181, "per_night": 260.6, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/591291347408884409"}, {"id": "49706391", "name": "Chic South Beach Suite with Courtyard", "lat": 25.776398405579346, "lng": -80.13706103824808, "superhost": false, "guest_fav": false, "top_fav": true, "badge_types": ["TOP_X_GUEST_FAVORITE"], "rating": 4.88, "reviews": 1694, "per_night": 232.71, "total": 1043.0, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/49706391"}, {"id": "1486407707332155573", "name": "Sleek Studio at Elser | Resort Pool & Downtown", "lat": 25.7789, "lng": -80.1891, "superhost": false, "guest_fav": false, "top_fav": true, "badge_types": ["TOP_X_GUEST_FAVORITE"], "rating": 4.89, "reviews": 397, "per_night": 267.34, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1486407707332155573"}, {"id": "36225432", "name": "Penthouse 1909 Ocean and Bay View 1BD Monte Carlo", "lat": 25.84847, "lng": -80.1208, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 4.96, "reviews": 159, "per_night": 395.01, "total": 2766.0, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Apartment", "url": "https://www.airbnb.com/rooms/36225432"}, {"id": "49567533", "name": "South of Fifth \u2022GYM POOL & SPA\u2022BEACHFRONT BUILDING", "lat": 25.77038, "lng": -80.13291, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.8, "reviews": 127, "per_night": 304.21, "total": 2130.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/49567533"}, {"id": "1638731687015215642", "name": "Lincoln Rd \u2022 Beach & Convention Gem + Parking", "lat": 25.79335, "lng": -80.13803, "superhost": false, "guest_fav": true, "top_fav": false, "badge_types": ["GUEST_FAVORITE"], "rating": 5.0, "reviews": 16, "per_night": 278.31, "total": null, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1638731687015215642"}, {"id": "42464234", "name": "6 Year SuperHost! Free parking & laundry", "lat": 25.77184, "lng": -80.21582, "superhost": false, "guest_fav": false, "top_fav": true, "badge_types": ["TOP_X_GUEST_FAVORITE"], "rating": 4.93, "reviews": 155, "per_night": 146.07, "total": 1023.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/42464234"}, {"id": "1636841137518115526", "name": "Chic South Beach 1BR \u2022 Living Room \u2022 Sofa bed", "lat": 25.77946, "lng": -80.13825, "superhost": false, "guest_fav": false, "top_fav": true, "badge_types": ["TOP_X_GUEST_FAVORITE"], "rating": 5.0, "reviews": 16, "per_night": 353.41, "total": 1554.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1636841137518115526"}, {"id": "1544151727864544502", "name": "chick 5 beach and relax", "lat": 25.81365736079789, "lng": -80.12277304239775, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.78, "reviews": 9, "per_night": 162.66, "total": 1048.0, "bedrooms": 2, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1544151727864544502"}, {"id": "1209301853240084723", "name": "At Mine - Spacious Suite in Miami Beach", "lat": 25.8137, "lng": -80.1234, "superhost": false, "guest_fav": false, "top_fav": false, "badge_types": [], "rating": 4.78, "reviews": 677, "per_night": 134.96, "total": 814.0, "bedrooms": 1, "bathrooms": 1.0, "property_type": "Flat", "url": "https://www.airbnb.com/rooms/1209301853240084723"}]}]};
+
+// ── Helpers ──────────────────────────────────────────────
+const fmt  = v => v==null ? "&#8212;" : "$"+Number(v).toLocaleString("en-US",{maximumFractionDigits:0});
+const fmtN = v => v==null ? "&#8212;" : Number(v).toLocaleString("en-US");
+
+function badgePill(l) {
+  if (l.top_fav)   return '<span class="pill p-top">&#11088; Top Guest Fav</span>';
+  if (l.guest_fav) return '<span class="pill p-fav">&#10084; Guest Favorite</span>';
+  if (l.superhost) return '<span class="pill p-super">&#127885; Superhost</span>';
+  return '<span class="pill p-none">No badge</span>';
+}
+
+function ratingHtml(l) {
+  if (!l.rating) return "&#8212;";
+  return '<span class="stars">&#9733;</span> '+l.rating+
+    ' <span style="color:var(--sub);font-size:.76rem">('+fmtN(l.reviews)+')</span>';
+}
+
+function bedsBadge(l) {
+  if (l.bedrooms === null || l.bedrooms === undefined) return "&#8212;";
+  const label = l.bedrooms === 0 ? "Studio" : l.bedrooms+"BR";
+  const bath  = l.bathrooms ? " &bull; "+l.bathrooms+"ba" : "";
+  return '<span class="beds-badge">'+label+bath+'</span>';
+}
+
+// ── Filter state ─────────────────────────────────────────
+let filters = { search:"", checkin:"", checkout:"", br:"", badge:"" };
+
+function getFilters() {
+  return {
+    search:  document.getElementById("fSearch").value.trim().toLowerCase(),
+    checkin: document.getElementById("fCheckin").value,
+    checkout:document.getElementById("fCheckout").value,
+    br:      document.getElementById("fBR").value,
+    badge:   document.getElementById("fBadge").value,
+  };
+}
+
+function matchesFilter(l, f) {
+  if (f.search && !(
+    (l.name||"").toLowerCase().includes(f.search) ||
+    (l.property_type||"").toLowerCase().includes(f.search)
+  )) return false;
+
+  if (f.br !== "") {
+    const br = parseInt(f.br);
+    if (br === 4) { if ((l.bedrooms||0) < 4) return false; }
+    else          { if (l.bedrooms !== br) return false; }
+  }
+
+  if (f.badge === "superhost"  && !l.superhost)  return false;
+  if (f.badge === "guest_fav"  && !l.guest_fav)  return false;
+  if (f.badge === "top_fav"    && !l.top_fav)    return false;
+
+  return true;
+}
+
+function filterListings(listings, f) {
+  return listings.filter(l => matchesFilter(l, f));
+}
+
+// ── Re-run command hint when dates change ────────────────
+function updateDateHint() {
+  const ci = document.getElementById("fCheckin").value;
+  const co = document.getElementById("fCheckout").value;
+  const hint = document.getElementById("dateHint");
+  if (!hint) return;
+  if (ci && co) {
+    hint.textContent = 'Dates changed → update CONFIG in airbnb_tracker.py and re-run to get fresh data for these dates.';
+    hint.style.display = "block";
+  } else {
+    hint.style.display = "none";
+  }
+}
+
+// ── Summary bar ──────────────────────────────────────────
+function renderSummary(allListings) {
+  const prices = allListings.map(l=>l.per_night).filter(Boolean);
+  const avg    = prices.length ? prices.reduce((a,b)=>a+b,0)/prices.length : null;
+  document.getElementById("summaryBar").innerHTML = `
+  <div class="summary-bar">
+    <div class="stat-box"><div class="val">${fmtN(allListings.length)}</div><div class="lbl">Listings shown</div></div>
+    <div class="stat-box"><div class="val">${fmt(avg)}</div><div class="lbl">Avg / night</div></div>
+    <div class="stat-box"><div class="val">${fmtN(allListings.filter(l=>l.superhost).length)}</div><div class="lbl">Superhosts</div></div>
+    <div class="stat-box"><div class="val">${fmtN(allListings.filter(l=>l.guest_fav||l.top_fav).length)}</div><div class="lbl">Guest Favorites</div></div>
+    <div class="stat-box"><div class="val">${fmtN(allListings.filter(l=>l.bedrooms===1).length)}</div><div class="lbl">1 BR listings</div></div>
+    <div class="stat-box"><div class="val">${fmtN(allListings.filter(l=>l.bedrooms===2).length)}</div><div class="lbl">2 BR listings</div></div>
+  </div>
+  <div id="dateHint" style="display:none;background:#fff8e6;border:1px solid #f0c060;border-radius:8px;padding:8px 14px;font-size:.8rem;color:#856404;margin-bottom:16px"></div>`;
+}
+
+// ── Street section ───────────────────────────────────────
+let chartInstances = {};
+
+function renderStreetSection(s, idx, f) {
+  const listings = filterListings(
+    [...s.listings].sort((a,b)=>(a.dist_miles||99)-(b.dist_miles||99)),
+    f
+  );
+  const prices   = listings.map(l=>l.per_night).filter(Boolean);
+  const avg      = prices.length ? prices.reduce((a,b)=>a+b,0)/prices.length : null;
+
+  let html = `<div class="section">
+    <div class="section-title">&#128205; ${s.label}
+      <span style="font-size:.76rem;font-weight:400;color:var(--sub)">${s.address} &bull; ${s.radius_miles} mi &bull; ${s.checkin} &rarr; ${s.checkout}</span>
+    </div>
+    <div class="cards">
+      <div class="card"><h3>Avg / night</h3><div class="big-val">${fmt(avg)}</div><div class="stat"><span>Median</span><b>${fmt(prices.length?sorted_median(prices):null)}</b></div></div>
+      <div class="card"><h3>Range</h3><div class="big-val" style="font-size:1.2rem">${fmt(prices.length?Math.min(...prices):null)} &ndash; ${fmt(prices.length?Math.max(...prices):null)}</div><div class="stat"><span>Showing</span><b>${listings.length} listings</b></div></div>
+      <div class="card"><h3>Badges</h3>
+        <div class="stat"><span>Superhost</span><b>${listings.filter(l=>l.superhost).length}</b></div>
+        <div class="stat"><span>Guest Fav</span><b>${listings.filter(l=>l.guest_fav).length}</b></div>
+        <div class="stat"><span>Top Guest Fav</span><b>${listings.filter(l=>l.top_fav).length}</b></div>
+      </div>
+      <div class="card"><h3>Bedroom mix</h3>
+        <div class="stat"><span>Studio</span><b>${listings.filter(l=>l.bedrooms===0).length}</b></div>
+        <div class="stat"><span>1 BR</span><b>${listings.filter(l=>l.bedrooms===1).length}</b></div>
+        <div class="stat"><span>2 BR</span><b>${listings.filter(l=>l.bedrooms===2).length}</b></div>
+        <div class="stat"><span>3+ BR</span><b>${listings.filter(l=>l.bedrooms>=3).length}</b></div>
+      </div>
+    </div>`;
+
+  const priced = listings.filter(l=>l.per_night);
+  if (priced.length) {
+    html += `<div class="chart-box"><h4>Nightly rates by distance (closest first)</h4>
+      <canvas id="sc_${idx}" height="75"></canvas></div>`;
+  }
+
+  if (listings.length === 0) {
+    html += `<div class="no-results">No listings match the current filters.</div>`;
+  } else {
+    html += `<div class="table-wrap"><table>
+      <thead><tr>
+        <th>Listing</th><th>Type</th><th>Beds</th><th>Dist</th><th>Badge</th>
+        <th>Rating</th><th>Reviews</th><th>Per Night</th><th>Total</th><th>Link</th>
+      </tr></thead><tbody>`;
+    listings.forEach(l => {
+      html += `<tr>
+        <td>${l.name||l.id||"?"}</td>
+        <td style="color:var(--sub);font-size:.78rem">${l.property_type||"&#8212;"}</td>
+        <td>${bedsBadge(l)}</td>
+        <td class="dist">${l.dist_miles!=null?l.dist_miles+" mi":"&#8212;"}</td>
+        <td>${badgePill(l)}</td>
+        <td>${ratingHtml(l)}</td>
+        <td>${fmtN(l.reviews)}</td>
+        <td>${fmt(l.per_night)}</td>
+        <td>${fmt(l.total)}</td>
+        <td>${l.url?'<a class="view-link" href="'+l.url+'" target="_blank">View &#8599;</a>':"&#8212;"}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+  html += `</div>`;
+  return { html, priced, idx };
+}
+
+// ── Market section ───────────────────────────────────────
+function renderMarketSection(data, f) {
+  if (!data.market_searches.length) return "";
+  let html = `<div class="section"><div class="section-title">&#127758; Market Snapshots</div><div class="cards">`;
+
+  data.market_searches.forEach(m => {
+    const listings = filterListings(m.listings, f);
+    const prices   = listings.map(l=>l.per_night).filter(Boolean);
+    const avg      = prices.length ? prices.reduce((a,b)=>a+b,0)/prices.length : null;
+    html += `<div class="card">
+      <h3>${m.label}</h3>
+      <div class="big-val">${fmt(avg)}</div>
+      <div class="stat"><span>Median</span><b>${fmt(sorted_median(prices))}</b></div>
+      <div class="stat"><span>Range</span><b>${fmt(prices.length?Math.min(...prices):null)} &ndash; ${fmt(prices.length?Math.max(...prices):null)}</b></div>
+      <div class="stat"><span>Showing</span><b>${listings.length} listings</b></div>
+      <div class="stat"><span>Dates</span><b style="font-size:.76rem">${m.checkin} &rarr; ${m.checkout}</b></div>
+    </div>`;
+  });
+  html += `</div>`;
+
+  if (data.market_searches.length > 0) {
+    const mktListings = data.market_searches.map(m => filterListings(m.listings, f));
+    const avgs  = mktListings.map(ls => { const p=ls.map(l=>l.per_night).filter(Boolean); return p.length?p.reduce((a,b)=>a+b,0)/p.length:null; });
+    const meds  = mktListings.map(ls => sorted_median(ls.map(l=>l.per_night).filter(Boolean)));
+    html += `<div class="chart-box"><h4>Market price comparison</h4>
+      <canvas id="mktChart" height="60"></canvas></div>
+    <script>
+    (function(){
+      if(chartInstances.mkt){chartInstances.mkt.destroy();}
+      var c=document.getElementById("mktChart");
+      if(!c) return;
+      chartInstances.mkt = new Chart(c,{
+        type:"bar",
+        data:{labels:${JSON.stringify(data.market_searches.map(m=>m.label))},datasets:[
+          {label:"Avg $/night",data:${JSON.stringify(avgs)},backgroundColor:"#FF5A5F99",borderColor:"#FF5A5F",borderWidth:1,borderRadius:4},
+          {label:"Median $/night",data:${JSON.stringify(meds)},backgroundColor:"#0077B699",borderColor:"#0077B6",borderWidth:1,borderRadius:4}
+        ]},
+        options:{plugins:{legend:{position:"top"}},scales:{y:{ticks:{callback:function(v){return "$"+v}}}}}
+      });
+    })();
+    <\/script>`;
+  }
+
+  data.market_searches.forEach((m,mi) => {
+    const listings = filterListings(m.listings, f);
+    html += `<div style="font-weight:700;font-size:.78rem;color:var(--sub);margin:14px 0 8px;text-transform:uppercase;letter-spacing:.5px">${m.label}</div>`;
+    if (!listings.length) {
+      html += `<div class="no-results">No listings match filters.</div>`;
+    } else {
+      html += `<div class="table-wrap"><table>
+        <thead><tr>
+          <th>Listing</th><th>Type</th><th>Beds</th><th>Badge</th>
+          <th>Rating</th><th>Reviews</th><th>Per Night</th><th>Total</th><th>Link</th>
+        </tr></thead><tbody>`;
+      listings.forEach(l => {
+        html += `<tr>
+          <td>${l.name||l.id||"?"}</td>
+          <td style="color:var(--sub);font-size:.78rem">${l.property_type||"&#8212;"}</td>
+          <td>${bedsBadge(l)}</td>
+          <td>${badgePill(l)}</td>
+          <td>${ratingHtml(l)}</td>
+          <td>${fmtN(l.reviews)}</td>
+          <td>${fmt(l.per_night)}</td>
+          <td>${fmt(l.total)}</td>
+          <td>${l.url?'<a class="view-link" href="'+l.url+'" target="_blank">View &#8599;</a>':"&#8212;"}</td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+  });
+
+  html += `</div>`;
+  return html;
+}
+
+// ── Utility ──────────────────────────────────────────────
+function sorted_median(arr) {
+  if (!arr.length) return null;
+  const s = [...arr].sort((a,b)=>a-b);
+  return s[Math.floor(s.length/2)];
+}
+
+// ── Main render ──────────────────────────────────────────
+function render(f) {
+  const allFiltered = [
+    ...RAW.street_searches.flatMap(s => filterListings(s.listings, f)),
+    ...RAW.market_searches.flatMap(s => filterListings(s.listings, f)),
+  ];
+  renderSummary(allFiltered);
+  updateDateHint();
+
+  // Destroy old charts
+  Object.values(chartInstances).forEach(c => { try{c.destroy()}catch(e){} });
+  chartInstances = {};
+
+  let html = "";
+  const streetResults = [];
+  RAW.street_searches.forEach((s,i) => {
+    const r = renderStreetSection(s, i, f);
+    html += r.html;
+    streetResults.push(r);
+  });
+  html += renderMarketSection(RAW, f);
+  document.getElementById("app").innerHTML = html;
+
+  // Draw street charts after DOM update
+  streetResults.forEach(({priced, idx}) => {
+    const c = document.getElementById("sc_"+idx);
+    if (!c || !priced.length) return;
+    const colors = priced.map(l =>
+      l.top_fav   ? "#8b2fc9" :
+      l.guest_fav ? "#c27a00" :
+      l.superhost ? "#FF5A5F" : "#0077B6"
+    );
+    chartInstances["sc_"+idx] = new Chart(c, {
+      type:"bar",
+      data:{
+        labels: priced.map(l=>(l.name||l.id||"?").substring(0,26)+"..."),
+        datasets:[{label:"$/night",data:priced.map(l=>l.per_night),backgroundColor:colors,borderRadius:4}]
+      },
+      options:{
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>"$"+ctx.raw+"/night"}}},
+        scales:{x:{ticks:{maxRotation:38,font:{size:10}}},y:{ticks:{callback:v=>"$"+v}}}
+      }
+    });
+  });
+
+  document.getElementById("resultCount").textContent = allFiltered.length+" listing"+(allFiltered.length!==1?"s":"")+" shown";
+}
+
+function applyFilters() { filters = getFilters(); render(filters); }
+function resetFilters() {
+  document.getElementById("fSearch").value  = "";
+  document.getElementById("fCheckin").value = "";
+  document.getElementById("fCheckout").value= "";
+  document.getElementById("fBR").value      = "";
+  document.getElementById("fBadge").value   = "";
+  filters = getFilters();
+  render(filters);
+}
+
+// Live search on keyup
+document.getElementById("fSearch").addEventListener("keyup", function(e) {
+  if (e.key === "Enter") applyFilters();
+});
+document.getElementById("fCheckin").addEventListener("change",  updateDateHint);
+document.getElementById("fCheckout").addEventListener("change", updateDateHint);
+
+// Pre-fill dates from first search
+(function(){
+  const first = RAW.street_searches[0] || RAW.market_searches[0];
+  if (first) {
+    document.getElementById("fCheckin").value  = first.checkin  || "";
+    document.getElementById("fCheckout").value = first.checkout || "";
+  }
+})();
+
+// Initial render
+render(filters);
+document.getElementById("runAt").textContent = "Last scraped: " + RAW.run_at;
+</script>
+</body>
+</html>
